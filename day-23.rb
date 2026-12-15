@@ -52,7 +52,7 @@ class Coprocessor
 
   def step(&block)
     instruction, *args = program[instruction_pointer]
-    block.call(instruction, args) if block_given?
+    block.call(instruction, args, self) if block_given?
     case instruction
     when "set"
       set(*args)
@@ -103,61 +103,105 @@ jnz 1 -23
 PROGRAM
 
 processor = Coprocessor.new(program: program)
-
 mul_count = 0
 processor.run do |instruction, args|
   mul_count += 1 if instruction == "mul"
 end
 puts mul_count
+
+optimized_program = <<-PROGRAM
+set a 1
+set b 65
+set c b
+jnz a 2
+jnz 1 5
+mul b 100
+sub b -100000
+set c b
+sub c -17000
+set f 1
+set d 2
+set e 2
+set g d
+mul g e
+sub g b
+jnz g 2
+jnz 1 10
+sub e -1
+set g e
+sub g b
+jnz g -8
+sub d -1
+set g d
+sub g b
+jnz g -13
+jnz 1 2
+sub h -1
+set g b
+sub g c
+jnz g 2
+jnz 1 3
+sub b -17
+jnz 1 -23
+PROGRAM
+
+processor = Coprocessor.new(program: optimized_program)
+
+processor.run do |instruction, args, processor|
+  require 'pry'
+  puts "b = #{processor.get("b")}; d = #{processor.get("d")}, e = #{processor.get("e")}" if processor.instruction_pointer == 128-113
+  binding.pry if processor.instruction_pointer == 129-113
+  binding.pry if processor.instruction_pointer == 144-113
+end
 puts processor.get("h")
 
-mul_count = 0
-a, b, c, d, e, f, g, h = [0]*8
-#a = 1
-b = 65
-c = b
-if a != 0
-  b = (b * 100) + 100_000
-  c = b + 17000
-end
-
-loop do
-  f = 1
-  d = 2
-  loop do
-    e = 2
-    loop do
-      mul_count += 1
-      if d * e == b
-        f = 0
-      end
-      e = e + 1
-      break if e == b
-    end
-    d = d + 1
-    break if d == b
-  end
-  if f == 0
-    h = h + 1
-  end
-  break if b == c
-  b = b + 17
-end
-
-puts "My count: #{mul_count}"
-puts "My h: #{h}"
-
-require "prime"
-b = 106500
-c = 123500
-h = 0
-loop do
-  h += 1 unless b.prime?
-  break if b == c
-  b += 17
-end
-
-puts "HHHHHH #{h}"
+#mul_count = 0
+#a, b, c, d, e, f, g, h = [0]*8
+##a = 1
+#b = 65
+#c = b
+#if a != 0
+#  b = (b * 100) + 100_000
+#  c = b + 17000
+#end
+#
+#loop do
+#  f = 1
+#  d = 2
+#  loop do
+#    e = 2
+#    loop do
+#      mul_count += 1
+#      if d * e == b
+#        f = 0
+#      end
+#      e = e + 1
+#      break if e == b
+#    end
+#    d = d + 1
+#    break if d == b
+#  end
+#  if f == 0
+#    h = h + 1
+#  end
+#  break if b == c
+#  b = b + 17
+#end
+#
+#puts "My count: #{mul_count}"
+#puts "My h: #{h}"
+#
+#require "prime"
+#b = 106500
+#c = 123500
+#h = 0
+#loop do
+#  h += 1 unless b.prime?
+#  break if b == c
+#  b += 17
+#end
+#
+#puts "HHHHHH #{h}"
 #
 ##processor = Coprocessor.new(program: program)
 ##processor.set("a", 1)
